@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ritim Yapıcı</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+.stage{max-width:960px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:28px;line-height:32px;margin-bottom:8px}
+.lead{color:var(--text2);margin-bottom:32px;max-width:40rem}
+#rows{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;overflow-x:auto}
+.row{display:flex;align-items:center;gap:8px;width:max-content}
+.first-g{margin-top:8px;padding-top:16px;border-top:1px solid var(--line)}
+.lbl{width:88px;flex:none;font:400 13px/20px var(--mono);color:var(--muted);position:sticky;left:0;z-index:1;background:var(--card);padding-right:8px}
+.s{width:44px;height:44px;flex:none;border-radius:8px;background:var(--raised);cursor:pointer;
+  transition:background-color .15s var(--ease),box-shadow .15s var(--ease),opacity .15s var(--ease)}
+.s.b{margin-left:8px}
+.s:hover{background:var(--raised-2)}
+.s.on{background:var(--accent)}
+.s.now{box-shadow:0 0 0 2px var(--text)}
+.s.out{opacity:.45}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:24px}
+.tempo{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:14px;color:var(--text2)}
+.tempo input{width:140px}
+.len{font:400 12px/16px var(--mono);color:var(--muted);margin-top:12px}
+</style></head><body>
+<nav class="topbar"><a href="index.html">← Projeler</a><span class="sep"></span><span class="name">Ritim Yapıcı</span></nav>
+<div class="stage">
+<h1>Ritim Yapıcı</h1>
+<p class="lead">Karelere tıklayarak aç. Izgara sağa doğru sonsuza uzar: sağa kaydır ve devam et. Döngü, son dolu kareye kadar tekrar eder. Gitar satırları nota çalar: Sol, Fa, Mi, Re, Do, La.</p>
+<div id="rows"></div>
+<div class="len" id="len"></div>
+<div class="bar">
+ <button class="primary" id="play" onclick="toggle()">Çal</button>
+ <button onclick="preset(0)">We Will Rock You</button><button onclick="preset(1)">Rock You + Gitar</button><button onclick="preset(2)">Sürpriz</button><button class="quiet" onclick="clr()">Temizle</button>
+ <div class="tempo">Tempo <input id="bpm" type="range" min="60" max="200" value="110"> <span class="mono" id="bv">110</span> BPM</div>
+</div>
+</div>
+<script>
+const N=['Kick','Trampet','Hi-hat','Alkış','Gitar Sol','Gitar Fa','Gitar Mi','Gitar Re','Gitar Do','Gitar La'];
+const GN=[['Sol',392],['Fa',349.23],['Mi',329.63],['Re',293.66],['Do',261.63],['La',220]]; // yukarıdan aşağıya
+const guitarBuf={};
+let grid=N.map(()=>[]),cols=0,playLen=8,step=-1,timer=null,ac;
+const rows=document.getElementById('rows');
+
+// Izgara her zaman son dolu kareden bir sayfa (8 kare) daha uzundur: sonsuz uzar.
+function fit(){
+ let last=-1;grid.forEach(r=>r.forEach((v,i)=>{if(v&&i>last)last=i}));
+ playLen=Math.max(8,Math.ceil((last+1)/8)*8);
+ const need=playLen+8;
+ if(need!==cols){cols=need;build()}
+ grid.forEach(r=>{while(r.length<cols)r.push(0);r.length=cols});
+ document.getElementById('len').textContent='Döngü uzunluğu: '+playLen+' kare';
+ draw()}
+function build(){
+ rows.innerHTML='';
+ N.forEach((n,r)=>{const d=document.createElement('div');d.className='row'+(r===4?' first-g':'');d.innerHTML=`<span class=lbl>${n}</span>`;
+  for(let c=0;c<cols;c++){const s=document.createElement('div');s.className='s'+(c>0&&c%4===0?' b':'');
+   s.onclick=()=>{grid[r][c]=grid[r][c]?0:1;const on=grid[r][c];fit();if(on)sound(r)};d.appendChild(s)}
+  rows.appendChild(d)})}
+function draw(){
+ document.querySelectorAll('.row').forEach((d,r)=>[...d.querySelectorAll('.s')].forEach((s,c)=>{
+  s.className='s'+(c>0&&c%4===0?' b':'')+(grid[r][c]?' on':'')+(c===step?' now':'')+(c>=playLen?' out':'')}));
+ if(step>=0){const el=rows.querySelector('.now');if(el){const x=el.offsetLeft;
+  if(step===0)rows.scrollLeft=0;else if(x<rows.scrollLeft+120||x>rows.scrollLeft+rows.clientWidth-60)rows.scrollLeft=x-120}}}
+
+// Karplus-Strong: gürültü + ortalama alan geri besleme = tel sesi
+function pluck(freq){
+ const sr=ac.sampleRate;
+ if(!guitarBuf[freq]){const len=Math.floor(sr*1.6),N0=Math.round(sr/freq),b=ac.createBuffer(1,len,sr),d=b.getChannelData(0);
+  for(let i=0;i<N0;i++)d[i]=Math.random()*2-1;
+  for(let i=N0;i<len;i++)d[i]=(d[i-N0]+d[i-N0+1])*0.5*0.998;
+  guitarBuf[freq]=b}
+ const s=ac.createBufferSource();s.buffer=guitarBuf[freq];
+ const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=3200;
+ const g=ac.createGain();g.gain.value=.55;s.connect(f);f.connect(g);g.connect(ac.destination);s.start()}
+function sound(r){ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+ if(r>=4){pluck(GN[r-4][1]);return}const t=ac.currentTime,g=ac.createGain();g.connect(ac.destination);
+ if(r==0){const o=ac.createOscillator();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g);o.start(t);o.stop(t+.2)}
+ else{const len=ac.sampleRate*.15,b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=[0,1200,6000,2000][r];
+  g.gain.setValueAtTime(r==2?.4:.8,t);g.gain.exponentialRampToValueAtTime(.001,t+(r==2?.06:.15));s.connect(f);f.connect(g);s.start(t)}}
+
+function tickf(){step=(step+1)%playLen;grid.forEach((row,r)=>{if(row[step])sound(r)});draw()}
+function start(){timer=setInterval(tickf,60000/document.getElementById('bpm').value/2)}
+function toggle(){const b=document.getElementById('play');if(timer){clearInterval(timer);timer=null;step=-1;draw();b.textContent='Çal'}else{start();b.textContent='Durdur'}}
+document.getElementById('bpm').oninput=e=>{document.getElementById('bv').textContent=e.target.value;if(timer){clearInterval(timer);start()}};
+function clr(){grid=N.map(()=>[]);rows.scrollLeft=0;fit()}
+
+// Hazır ritimler: her satır, açık karelerin numaralarıdır (0'dan başlar)
+const R=(n,on)=>{const a=Array(n).fill(0);on.forEach(i=>a[i]=1);return a};
+const all=n=>R(n,[...Array(n).keys()]);
+// satır sırası: Kick, Trampet, Hi-hat, Alkış, Sol, Fa, Mi, Re, Do, La
+const E=n=>R(n,[]);
+const PRESETS=[
+ // We Will Rock You: ba-dum, ba-dum, TAK (iki ayak vuruşu + alkış)
+ {bpm:82,rows:[R(8,[0,2]),E(8),E(8),R(8,[4]), E(8),E(8),E(8),E(8),E(8),E(8)]},
+ // We Will Rock You, ikinci ölçüde basit bir gitar teması ile
+ {bpm:82,rows:[R(16,[0,2,8,10]),E(16),E(16),R(16,[4,12]), E(16),E(16),R(16,[8,10]),R(16,[12]),R(16,[14]),E(16)]},
+ // Sürpriz: funk tarzı kendi ritmim, davul + pentatonik gitar
+ {bpm:118,rows:[R(16,[0,3,8,11]),R(16,[4,12]),R(16,[0,2,4,6,8,10,12,14]),R(16,[7,15]),
+   R(16,[12]),E(16),R(16,[6,14]),R(16,[10]),R(16,[3,11]),R(16,[0,8])]}];
+function preset(i){
+  const p=PRESETS[i];grid=p.rows.map(r=>r.slice());cols=0;rows.scrollLeft=0;fit();
+  const b=document.getElementById('bpm');b.value=p.bpm;document.getElementById('bv').textContent=p.bpm;
+  if(timer){clearInterval(timer);start()}}
+preset(0);
+</script></body></html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kod Saati Projeleri</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+.wrap{max-width:1120px;margin:0 auto;padding:72px 24px 96px}
+header{margin-bottom:56px;text-align:center}
+header h1{font-size:48px;line-height:52px;margin-bottom:12px}
+header p{font-size:18px;line-height:28px;color:var(--text2);max-width:34rem;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+
+a.card{display:flex;flex-direction:column;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;text-decoration:none;
+  transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+a.card:hover{border-color:var(--line-2);background:#201e1b}
+.art{display:block;width:100%;height:auto;border-radius:12px;background:var(--deep)}
+.body{display:flex;flex-direction:column;gap:8px;padding:20px 12px 12px}
+.meta{display:flex;justify-content:space-between;align-items:center;font:400 12px/16px var(--mono);color:var(--muted)}
+.body h2{font-size:24px;line-height:28px}
+.body p{color:var(--text2);font-size:15px;line-height:22px}
+.play{display:inline-flex;align-items:center;gap:8px;margin-top:12px;height:40px;padding:0 16px;width:max-content;border-radius:10px;
+  background:var(--raised);border:1px solid var(--line);color:var(--text);font-size:14px;font-weight:500;
+  transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
+.play svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s var(--ease)}
+a.card:hover .play{background:var(--accent);color:var(--on-accent);border-color:transparent}
+a.card:hover .play svg{transform:translateX(3px)}
+
+/* küçük oyun resimlerindeki hareketler: sadece üstüne gelince */
+.t{transition:transform 1.2s var(--ease)}
+a.card:hover .bot{transform:translateX(176px)}
+a.card:hover .fall{transform:translateY(16px)}
+a.card:hover .pad{transform:translateX(-52px)}
+a.card:hover .head{transform:translateX(168px)}
+@media(prefers-reduced-motion:reduce){.t{transition:none}}
+@media(max-width:560px){header h1{font-size:36px;line-height:40px}.wrap{padding-top:48px}}
+</style></head><body>
+<div class="wrap">
+<header>
+ <h1>Kod Saati</h1>
+ <p>Tarayıcıda açılan oyunlar. Her biri bir programlama fikrini oynayarak öğretir.</p>
+</header>
+
+<div class="grid">
+
+<!-- 01 Robot Labirenti -->
+<a class="card" href="robot-maze.html">
+ <svg class="art" viewBox="0 0 240 150" aria-hidden="true">
+  <defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c1a18"/><stop offset="1" stop-color="#14120f"/></linearGradient></defs>
+  <rect width="240" height="150" fill="url(#gm)"/>
+  <!-- 5 x 3 ızgara -->
+  <g fill="#2b2824">
+   <rect x="12" y="11" width="40" height="40" rx="6"/><rect x="56" y="11" width="40" height="40" rx="6"/><rect x="100" y="11" width="40" height="40" rx="6"/><rect x="144" y="11" width="40" height="40" rx="6"/><rect x="188" y="11" width="40" height="40" rx="6"/>
+   <rect x="12" y="55" width="40" height="40" rx="6"/><rect x="56" y="55" width="40" height="40" rx="6"/><rect x="100" y="55" width="40" height="40" rx="6"/><rect x="144" y="55" width="40" height="40" rx="6"/><rect x="188" y="55" width="40" height="40" rx="6"/>
+   <rect x="12" y="99" width="40" height="40" rx="6"/><rect x="56" y="99" width="40" height="40" rx="6"/><rect x="144" y="99" width="40" height="40" rx="6"/><rect x="188" y="99" width="40" height="40" rx="6"/>
+  </g>
+  <!-- duvar -->
+  <rect x="100" y="99" width="40" height="40" rx="6" fill="#0e0d0b" stroke="#3a362f"/>
+  <path d="M108 111h24M108 119h24M108 127h24" stroke="#3a362f" stroke-width="2" stroke-linecap="round"/>
+  <!-- yol -->
+  <g fill="#f2a65a" opacity=".55"><circle cx="64" cy="75" r="3"/><circle cx="104" cy="75" r="3"/><circle cx="144" cy="75" r="3"/></g>
+  <!-- batarya -->
+  <g>
+   <rect x="196" y="63" width="24" height="24" rx="5" fill="#4cc38a"/><rect x="204" y="59" width="8" height="5" rx="1.5" fill="#4cc38a"/>
+   <path d="M210 68l-5 8h5l-2 6 6-9h-5z" fill="#0f2b1d"/>
+  </g>
+  <!-- robot -->
+  <g class="bot t">
+   <rect x="19" y="62" width="26" height="26" rx="7" fill="#f2a65a"/>
+   <rect x="24" y="67" width="16" height="10" rx="3" fill="#1c1206"/>
+   <circle cx="29" cy="72" r="2.2" fill="#f2a65a"/><circle cx="36" cy="72" r="2.2" fill="#f2a65a"/>
+   <path d="M32 62v-6" stroke="#f2a65a" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="54" r="2.5" fill="#f2a65a"/>
+   <path d="M26 84h12" stroke="#1c1206" stroke-width="2" stroke-linecap="round"/>
+  </g>
+ </svg>
+ <div class="body">
+  <div class="meta"><span>01</span><span>sıralama</span></div>
+  <h2>Robot Labirenti</h2>
+  <p>Komutları sırayla dizerek robotu duvarların arasından bataryaya ulaştır.</p>
+  <span class="play">Oyna <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+ </div>
+</a>
+
+<!-- 02 Yıldız Yakala -->
+<a class="card" href="star-catcher.html">
+ <svg class="art" viewBox="0 0 240 150" aria-hidden="true">
+  <defs>
+   <linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171230"/><stop offset=".6" stop-color="#3b2442"/><stop offset="1" stop-color="#8a4a3c"/></linearGradient>
+   <radialGradient id="gc" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6e0"/><stop offset="1" stop-color="#f2a65a"/></radialGradient>
+  </defs>
+  <rect width="240" height="150" fill="url(#gs)"/>
+  <g fill="#efe9de" opacity=".5"><circle cx="20" cy="18" r="1"/><circle cx="62" cy="40" r="1.2"/><circle cx="118" cy="14" r="1"/><circle cx="170" cy="30" r="1.2"/><circle cx="214" cy="12" r="1"/><circle cx="40" cy="76" r="1"/><circle cx="200" cy="70" r="1"/><circle cx="148" cy="60" r="1"/></g>
+  <!-- düşen yıldızlar -->
+  <g class="fall t">
+   <polygon points="60,22 64,32 75,33 67,40 70,51 60,45 50,51 53,40 45,33 56,32" fill="#ffd36e"/>
+   <polygon points="150,12 153,20 162,21 155,27 158,36 150,31 142,36 145,27 138,21 147,20" fill="#ffd36e"/>
+   <polygon points="196,48 199,55 207,56 201,61 203,69 196,65 189,69 191,61 185,56 193,55" fill="#ffd36e"/>
+  </g>
+  <!-- kuyruklu yıldız -->
+  <g class="fall t">
+   <path d="M118 30L92 -6" stroke="#efe9de" stroke-width="5" stroke-linecap="round" opacity=".35"/>
+   <path d="M118 30L100 4" stroke="#efe9de" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+   <circle cx="118" cy="34" r="9" fill="url(#gc)"/>
+  </g>
+  <!-- oyuncu -->
+  <rect class="pad t" x="130" y="128" width="46" height="9" rx="4.5" fill="#f2a65a"/>
+ </svg>
+ <div class="body">
+  <div class="meta"><span>02</span><span>refleks</span></div>
+  <h2>Yıldız Yakala</h2>
+  <p>60 saniyede olabildiğince çok yıldız yakala, kuyruklu yıldızlardan kaç.</p>
+  <span class="play">Oyna <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+ </div>
+</a>
+
+<!-- 03 Ritim Yapıcı -->
+<a class="card" href="beat-maker.html">
+ <svg class="art" viewBox="0 0 240 150" aria-hidden="true">
+  <defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d1a24"/><stop offset="1" stop-color="#14120f"/></linearGradient></defs>
+  <rect width="240" height="150" fill="url(#gb)"/>
+  <!-- 8 x 4 adım ızgarası (22 geniş, 28 aralıklı) -->
+  <g fill="#2b2833">
+   <rect x="16" y="14" width="22" height="26" rx="5"/><rect x="44" y="14" width="22" height="26" rx="5"/><rect x="72" y="14" width="22" height="26" rx="5"/><rect x="100" y="14" width="22" height="26" rx="5"/><rect x="128" y="14" width="22" height="26" rx="5"/><rect x="156" y="14" width="22" height="26" rx="5"/><rect x="184" y="14" width="22" height="26" rx="5"/>
+   <rect x="16" y="46" width="22" height="26" rx="5"/><rect x="44" y="46" width="22" height="26" rx="5"/><rect x="100" y="46" width="22" height="26" rx="5"/><rect x="128" y="46" width="22" height="26" rx="5"/><rect x="156" y="46" width="22" height="26" rx="5"/><rect x="212" y="46" width="22" height="26" rx="5"/>
+   <rect x="44" y="78" width="22" height="26" rx="5"/><rect x="100" y="78" width="22" height="26" rx="5"/><rect x="156" y="78" width="22" height="26" rx="5"/><rect x="184" y="78" width="22" height="26" rx="5"/>
+   <rect x="16" y="110" width="22" height="26" rx="5"/><rect x="44" y="110" width="22" height="26" rx="5"/><rect x="72" y="110" width="22" height="26" rx="5"/><rect x="128" y="110" width="22" height="26" rx="5"/><rect x="156" y="110" width="22" height="26" rx="5"/><rect x="184" y="110" width="22" height="26" rx="5"/><rect x="212" y="110" width="22" height="26" rx="5"/>
+  </g>
+  <!-- açık adımlar -->
+  <g fill="#f2a65a">
+   <rect x="16" y="14" width="22" height="26" rx="5"/><rect x="128" y="14" width="22" height="26" rx="5"/>
+   <rect x="72" y="46" width="22" height="26" rx="5"/><rect x="184" y="46" width="22" height="26" rx="5"/>
+   <rect x="16" y="78" width="22" height="26" rx="5"/><rect x="72" y="78" width="22" height="26" rx="5"/><rect x="128" y="78" width="22" height="26" rx="5"/>
+   <rect x="100" y="110" width="22" height="26" rx="5"/>
+  </g>
+  <!-- gitar notaları (turkuaz) -->
+  <g fill="#6fd0c5"><rect x="212" y="14" width="22" height="26" rx="5"/><rect x="212" y="78" width="22" height="26" rx="5"/></g>
+  <!-- çalma çizgisi -->
+  <rect class="head t" x="10" y="8" width="34" height="134" rx="8" fill="none" stroke="#efe9de" stroke-opacity=".85" stroke-width="2"/>
+ </svg>
+ <div class="body">
+  <div class="meta"><span>03</span><span>desenler</span></div>
+  <h2>Ritim Yapıcı</h2>
+  <p>Davul ve gitar karelerini aç, sonsuza uzayan ızgarada kendi şarkını yap.</p>
+  <span class="play">Oyna <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+ </div>
+</a>
+
+</div>
+</div>
+</body></html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3-Finger Adaptive Gripper</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+html,body{height:100%;overflow:hidden}
+#view{position:fixed;inset:56px 0 0 0}
+canvas{display:block}
+.hud{position:fixed;left:24px;bottom:24px;display:flex;flex-direction:column;gap:12px;padding:16px;width:288px}
+.hud .t{font-size:16px;font-weight:500}
+.hud .s{font:400 12px/16px var(--mono);color:var(--muted)}
+.hud label{display:flex;justify-content:space-between;font:400 13px/20px var(--mono)}
+.hud label b{color:var(--accent);font-weight:400}
+.hud label.c{justify-content:flex-start;gap:8px}
+.parts{position:fixed;right:24px;bottom:24px;padding:16px;font:400 12px/20px var(--mono);color:var(--text2)}
+.parts div{display:flex;gap:8px;align-items:center}
+.parts i{width:8px;height:8px;border-radius:2px;display:inline-block}
+#err{position:fixed;top:80px;left:24px;color:var(--bad)}
+</style></head><body>
+<nav class="topbar"><a href="index.html">← Projects</a><span class="sep"></span><span class="name">3-Finger Adaptive Gripper</span></nav>
+<div id="view"></div><div id="err"></div>
+<div class="hud panel">
+ <div><div class="t">3-finger adaptive gripper</div><div class="s">9 revolute joints · toothed wrist ring · drag to orbit, scroll to zoom</div></div>
+ <label>Grip <b id="gv">0%</b></label><input id="grip" type="range" min="0" max="100" value="0">
+ <label class="c"><input type="checkbox" id="auto" checked> Auto open / close</label>
+ <label class="c"><input type="checkbox" id="spin" checked> Auto rotate view</label>
+</div>
+<div class="parts panel">
+ <div><i style="background:#8a8f98"></i>Link housings</div>
+ <div><i style="background:#f2a65a"></i>Joint pins</div>
+ <div><i style="background:#2a2c30"></i>Rubber pads, wrist ring</div>
+</div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const host=document.getElementById('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+host.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x161513);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+const cam=new THREE.PerspectiveCamera(40,1,0.1,100);cam.position.set(3.8,3.6,5.0);
+const controls=new OrbitControls(cam,renderer.domElement);
+controls.target.set(0,1.9,0);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=1.4;controls.maxPolarAngle=Math.PI*0.55;controls.minDistance=4;controls.maxDistance=16;
+
+const sun=new THREE.DirectionalLight(0xffe8cc,2.4);sun.position.set(4,9,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:25});sun.shadow.bias=-0.0004;scene.add(sun);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(9,64),new THREE.ShadowMaterial({opacity:.4}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const rim=new THREE.Mesh(new THREE.RingGeometry(3.3,3.33,96),new THREE.MeshBasicMaterial({color:0xefe9de,transparent:true,opacity:.16,side:THREE.DoubleSide}));rim.rotation.x=-Math.PI/2;rim.position.y=0.01;scene.add(rim);
+
+// ---- materials ----
+const M={
+  steel:new THREE.MeshStandardMaterial({color:0x8a8f98,metalness:.9,roughness:.32}),
+  dark:new THREE.MeshStandardMaterial({color:0x2a2c30,metalness:.6,roughness:.5}),
+  rubber:new THREE.MeshStandardMaterial({color:0x1c1d1f,metalness:0,roughness:.9}),
+  pin:new THREE.MeshStandardMaterial({color:0xf2a65a,metalness:.7,roughness:.35}),
+  chrome:new THREE.MeshStandardMaterial({color:0xc9ccd2,metalness:1,roughness:.18}),
+};
+function mesh(geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m}
+const rbox=(w,h,d,r=.06)=>{ // rounded box via extruded rounded rectangle
+  const s=new THREE.Shape(),x=-w/2,y=-h/2;r=Math.min(r,w/2,h/2);
+  s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);
+  const g=new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:2,curveSegments:6});
+  g.translate(0,0,-d/2);return g};
+
+const robot=new THREE.Group();scene.add(robot);
+
+// ---- wrist: base cylinder + rotating toothed ring + palm ----
+const base=mesh(new THREE.CylinderGeometry(1.15,1.3,.5,48),M.dark,0,.25,0);robot.add(base);
+const wrist=new THREE.Group();wrist.position.y=.62;robot.add(wrist);
+wrist.add(mesh(new THREE.CylinderGeometry(1.0,1.0,.28,48),M.steel));
+const teeth=24;
+for(let i=0;i<teeth;i++){const a=i/teeth*Math.PI*2;
+  const t=mesh(new THREE.BoxGeometry(.2,.28,.16),M.chrome,Math.cos(a)*1.08,0,Math.sin(a)*1.08);t.rotation.y=-a;wrist.add(t)}
+const palm=new THREE.Group();palm.position.y=1.1;robot.add(palm);
+palm.add(mesh(new THREE.CylinderGeometry(1.45,1.6,.6,6),M.steel));
+palm.add(mesh(new THREE.CylinderGeometry(.55,.55,.12,32),M.dark,0,.34,0));
+palm.add(mesh(new THREE.CylinderGeometry(.18,.18,.14,16),M.pin,0,.42,0));
+for(let i=0;i<6;i++){const a=i/6*Math.PI*2+Math.PI/6;
+  palm.add(mesh(new THREE.CylinderGeometry(.07,.07,.1,12),M.chrome,Math.cos(a)*1.12,.33,Math.sin(a)*1.12))}
+
+// ---- fingers ----
+const fingers=[];
+const SEG=[{len:1.15,w:.5,d:.42},{len:.95,w:.42,d:.36},{len:.75,w:.34,d:.3}];
+function pin(r,len){const p=mesh(new THREE.CylinderGeometry(r,r,len,20),M.pin);p.rotation.z=Math.PI/2;return p}
+function makeFinger(theta){
+  const root=new THREE.Group();
+  root.position.set(Math.sin(theta)*1.25,.3,Math.cos(theta)*1.25);root.rotation.y=theta;palm.add(root);
+  // mount block + base pin
+  root.add(mesh(rbox(.7,.35,.5),M.dark,0,0,0));
+  const joints=[];let parent=root,y0=0;
+  SEG.forEach((s,i)=>{
+    const piv=new THREE.Group();piv.position.y=y0;parent.add(piv);joints.push(piv);
+    piv.add(pin(.15-i*.02,s.w+.16));
+    const link=mesh(rbox(s.w,s.len,s.d,.1),M.steel,0,s.len/2,0);piv.add(link);
+    // inset panel + piston line on the outer face
+    link.add(mesh(new THREE.BoxGeometry(s.w*.55,s.len*.55,.02),M.dark,0,0,s.d/2+.02));
+    link.add(mesh(new THREE.CylinderGeometry(.04,.04,s.len*.8,10),M.chrome,s.w*.32,0,-s.d/2-.05));
+    if(i===2){ // rubber pad on the inner face + rounded tip
+      piv.add(mesh(rbox(s.w*.8,s.len*.8,.1,.05),M.rubber,0,s.len*.5,-s.d/2-.06));
+      piv.add(mesh(new THREE.SphereGeometry(s.w*.5,20,14),M.steel,0,s.len,0));
+    }
+    parent=piv;y0=s.len;
+  });
+  fingers.push(joints);
+}
+for(let i=0;i<3;i++)makeFinger(i/3*Math.PI*2);
+
+// ---- control ----
+const ANG=[-1.05,-1.25,-0.95]; // max curl per joint (inward)
+function setGrip(g){fingers.forEach(j=>j.forEach((p,i)=>p.rotation.x=ANG[i]*g));
+  wrist.rotation.y=g*Math.PI*.6; document.getElementById('gv').textContent=Math.round(g*100)+'%'}
+const slider=document.getElementById('grip'),auto=document.getElementById('auto'),spin=document.getElementById('spin');
+slider.oninput=()=>{auto.checked=false;setGrip(slider.value/100)};
+spin.onchange=()=>controls.autoRotate=spin.checked;
+controls.addEventListener('start',()=>{spin.checked=false;controls.autoRotate=false});
+
+function resize(){const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+const t0=performance.now();
+renderer.setAnimationLoop(()=>{
+  const t=(performance.now()-t0)/1000;
+  if(auto.checked){const g=(1-Math.cos(t*0.9))/2;slider.value=Math.round(g*100);setGrip(g)}
+  else setGrip(slider.value/100);
+  controls.update();renderer.render(scene,cam);
+});
+setGrip(0);
+</script>
+</body></html>

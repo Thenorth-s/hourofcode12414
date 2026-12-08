@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yıldız Yakala</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+.stage{max-width:520px;margin:0 auto;padding:32px 16px 48px;text-align:center}
+h1{font-size:28px;line-height:32px;margin-bottom:8px}
+.lead{color:var(--text2);margin-bottom:24px}
+.hud{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.hud div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 0}
+.hud span{display:block;font:400 12px/16px var(--mono);color:var(--muted)}
+.hud b{display:block;font:500 22px/28px var(--mono);font-variant-numeric:tabular-nums}
+.timebar{height:4px;background:var(--raised);border-radius:2px;margin-bottom:12px;overflow:hidden}
+.timebar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transition:background-color .3s var(--ease)}
+.timebar i.low{background:var(--bad)}
+.game{position:relative;width:min(100%,max(280px,calc((100vh - 320px)*.8)));margin:0 auto;aspect-ratio:4/5;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--deep)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:none}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:rgba(18,17,15,.78)}
+.overlay[hidden]{display:none}
+.overlay h2{font-size:32px;line-height:36px}
+.overlay p{color:var(--text2);max-width:20rem}
+.overlay button{height:44px;padding:0 24px;font-size:15px}
+.overlay button[hidden]{display:none}
+#go{margin-top:8px}
+.hint{margin-top:12px;font:400 12px/16px var(--mono);color:var(--muted)}
+</style></head><body>
+<nav class="topbar"><a href="index.html">← Projeler</a><span class="sep"></span><span class="name">Yıldız Yakala</span></nav>
+<div class="stage">
+ <h1>Yıldız Yakala</h1>
+ <p class="lead">Fare, ← → tuşları ya da parmağınla hareket et. Yıldızları yakala, kuyruklu yıldızlardan kaç.</p>
+ <div class="hud">
+  <div><span>Süre</span><b id="t">1:00</b></div>
+  <div><span>Skor</span><b id="sc">0</b></div>
+  <div><span>Can</span><b id="lf">3</b></div>
+  <div><span>En yüksek</span><b id="best">0</b></div>
+ </div>
+ <div class="timebar"><i id="tb"></i></div>
+ <div class="game">
+  <canvas id="cv"></canvas>
+  <div class="overlay" id="ov">
+   <h2 id="ovT">Hazır mısın?</h2>
+   <p id="ovP">1 dakikan var. Olabildiğince çok yıldız yakala.</p>
+   <button class="primary" id="go">Başla</button>
+   <button class="quiet" id="re" hidden>Yeniden başla</button>
+  </div>
+ </div>
+ <div class="hint">Esc: duraklat · oyun sırasında fare oyun alanına kilitlenir</div>
+</div>
+<script>
+const W=480,H=600;           // oyun alanı (mantıksal piksel)
+const DURATION=60;           // saniye
+const LIVES=3;
+const FALL=130;              // düşme hızı, piksel/saniye
+const SPAWN=2;               // saniyede kaç nesne
+const SPEED=380;             // oyuncu hızı, piksel/saniye
+const PW=84,PH=14,PY=H-40;   // oyuncu genişliği, yüksekliği, y konumu
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+
+let state='ready',px=W/2,items=[],score=0,life=LIVES,left=DURATION,spawnAcc=0,last=0,keys={};
+let best=+localStorage.getItem('yildiz-best')||0;
+const dots=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.3+.4,a:Math.random()*.25+.08}));
+
+// ---- fare kilidi (Pointer Lock) ----
+const canLock=matchMedia('(pointer:fine)').matches&&'requestPointerLock' in cv;
+let pausedAt=0;
+function lock(){if(!canLock)return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+function unlock(){if(document.pointerLockElement)document.exitPointerLock()}
+function showOverlay(title,text,goText,showRe){
+  $('ovT').textContent=title;$('ovP').textContent=text;$('go').textContent=goText;$('re').hidden=!showRe;$('ov').hidden=false}
+
+function begin(){
+  items=[];score=0;life=LIVES;left=DURATION;spawnAcc=0;px=W/2;state='play';$('ov').hidden=true;last=performance.now();lock()}
+function pause(){
+  if(state!=='play')return;
+  state='paused';pausedAt=performance.now();keys={};unlock();
+  showOverlay('Duraklatıldı','Süre ve skorun korunuyor.','Devam et',true)}
+function resume(){
+  if(state!=='paused')return;
+  state='play';$('ov').hidden=true;last=performance.now();lock()}
+function finish(reason){
+  state='over';unlock();
+  const record=score>best;if(record){best=score;localStorage.setItem('yildiz-best',best)}
+  showOverlay(reason==='time'?'Süre doldu':'Oyun bitti',
+    (reason==='time'?'':'Canların bitti. ')+'Skorun: '+score+(record&&score>0?'. Yeni rekor.':'.'),'Tekrar oyna',false)}
+$('go').onclick=()=>state==='paused'?resume():begin();
+$('re').onclick=begin;
+
+// Tarayıcı Esc ile fare kilidini kendisi bırakır: kilit kalkınca oyunu duraklat
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==cv&&state==='play')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  if(e.key==='Escape'){
+    if(state==='play')pause();
+    else if(state==='paused'&&performance.now()-pausedAt>300)resume();
+    return}
+  if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.l=1;
+  if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.r=1;
+  if(e.key==='Enter'||e.key===' '){if(state==='paused')resume();else if(state!=='play')begin()}});
+addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.l=0;
+  if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.r=0});
+addEventListener('blur',()=>{keys={};pause()});
+// kilitliyken fare hareketi (movementX), kilitli değilken (dokunmatik vb.) imleç konumu
+document.addEventListener('mousemove',e=>{
+  if(state!=='play'||document.pointerLockElement!==cv)return;
+  px+=e.movementX*(W/cv.getBoundingClientRect().width);
+  px=Math.max(PW/2,Math.min(W-PW/2,px))});
+cv.addEventListener('pointermove',e=>{
+  if(state!=='play'||document.pointerLockElement===cv)return;
+  const r=cv.getBoundingClientRect();px=(e.clientX-r.left)/r.width*W;
+  px=Math.max(PW/2,Math.min(W-PW/2,px))});
+
+function update(dt){
+  if(keys.l)px-=SPEED*dt;if(keys.r)px+=SPEED*dt;
+  px=Math.max(PW/2,Math.min(W-PW/2,px));
+  spawnAcc+=SPAWN*dt;
+  while(spawnAcc>=1){spawnAcc--;items.push({x:24+Math.random()*(W-48),y:-24,star:Math.random()>.3})}
+  for(const it of items){
+    it.y+=FALL*dt;
+    if(!it.dead&&it.y+14>=PY&&it.y-14<=PY+PH&&Math.abs(it.x-px)<PW/2+12){
+      it.dead=true;if(it.star)score++;else life--}}
+  items=items.filter(i=>!i.dead&&i.y<H+30);
+  left-=dt;
+  if(life<=0){life=0;finish('dead')}else if(left<=0){left=0;finish('time')}}
+
+function draw(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#12110f');g.addColorStop(1,'#1f1c19');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#efe9de';
+  for(const d of dots){ctx.globalAlpha=d.a;ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,7);ctx.fill()}
+  ctx.globalAlpha=1;
+  ctx.font='30px "Segoe UI Emoji","Apple Color Emoji",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const it of items)ctx.fillText(it.star?'⭐':'☄️',it.x,it.y);
+  ctx.fillStyle='#f2a65a';
+  ctx.beginPath();if(ctx.roundRect)ctx.roundRect(px-PW/2,PY,PW,PH,7);else ctx.rect(px-PW/2,PY,PW,PH);ctx.fill()}
+
+let shown={};
+function hud(){
+  const m=Math.floor(Math.ceil(left)/60),s=Math.ceil(left)%60,txt=m+':'+String(s).padStart(2,'0');
+  const v={t:txt,sc:score,lf:life,best:best};
+  for(const k in v)if(shown[k]!==v[k]){$(k).textContent=v[k];shown[k]=v[k]}
+  $('tb').style.transform='scaleX('+(left/DURATION)+')';
+  $('tb').classList.toggle('low',left<=10)}
+
+function frame(now){
+  const dt=Math.min((now-last)/1000,.05);last=now;   // hız ekran yenileme hızından bağımsız
+  if(state==='play')update(dt);
+  draw();hud();requestAnimationFrame(frame)}
+requestAnimationFrame(t=>{last=t;frame(t)});
+</script></body></html>
